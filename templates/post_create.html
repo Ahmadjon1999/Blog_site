@@ -1,0 +1,219 @@
+{% extends 'base.html' %}
+
+{% block title %}Yangi post yaratish - DRF Blog Site{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto bg-dark-card rounded-2xl shadow-xl border border-dark-border p-8 my-6">
+    <a href="/" class="inline-flex items-center text-sm font-semibold text-neon-green mb-6 hover:underline">&larr; Orqaga qaytish</a>
+
+    <h1 class="text-2xl font-black text-white mb-2 tracking-tight">Yangi maqola yaratish</h1>
+    <p class="text-slate-400 text-sm mb-6">O'z fikrlaringiz va bilimlaringiz bilan bo'lishing.</p>
+
+    <!-- Xatolik xabarlari uchun blok -->
+    <div id="error-alert" class="hidden mb-4 p-3 bg-red-950/50 border border-red-900 text-red-400 text-sm rounded-lg"></div>
+
+    <!-- Muvaffaqiyat xabari uchun blok (masalan yangi kategoriya yaratilganda) -->
+    <div id="success-alert" class="hidden mb-4 p-3 bg-emerald-950/50 border border-emerald-900 text-emerald-400 text-sm rounded-lg"></div>
+
+    <form id="create-post-form" class="space-y-4">
+        <div>
+            <label class="block text-sm font-semibold text-slate-300 mb-1">Sarlavha (Title)</label>
+            <input type="text" id="title" required maxlength="100" class="w-full px-4 py-2 bg-dark-bg border border-dark-border rounded-lg text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-neon-green text-sm transition">
+        </div>
+
+        <div>
+            <div class="flex justify-between items-center mb-1">
+                <label class="block text-sm font-semibold text-slate-300">Kategoriya</label>
+                <button type="button" id="toggle-category-btn" class="text-xs text-neon-green hover:underline">＋ Yangi kategoriya qo'shish</button>
+            </div>
+
+            <!-- Mavjudlarini tanlash uchun select (backend'dan dinamik to'ldiriladi) -->
+            <select id="category" required class="w-full px-4 py-2 bg-dark-bg border border-dark-border rounded-lg text-slate-200 focus:outline-none focus:ring-2 focus:ring-neon-green text-sm transition">
+                <option value="" class="bg-dark-card text-slate-400">Kategoriyani tanlang</option>
+            </select>
+            <p id="category-loading" class="text-xs text-slate-500 mt-1">Kategoriyalar yuklanmoqda...</p>
+
+            <!-- Yangi kategoriya yozish uchun input (dastlab yashirin) -->
+            <input type="text" id="new-category-input" placeholder="Yangi kategoriya nomini kiriting..." class="hidden w-full px-4 py-2 bg-dark-bg border border-dark-border rounded-lg text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-neon-green text-sm transition">
+        </div>
+
+        <div>
+            <label class="block text-sm font-semibold text-slate-300 mb-1">Matn (Content)</label>
+            <!-- Cheklov yo'q, xohlagancha uzun yozish mumkin -->
+            <textarea id="content" rows="8" required class="w-full p-3 bg-dark-bg border border-dark-border rounded-lg text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-neon-green text-sm transition" placeholder="Maqola matnini kiriting..."></textarea>
+        </div>
+
+        <div>
+            <label class="block text-sm font-semibold text-slate-300 mb-1">Rasm (Image)</label>
+            <input type="file" id="image" accept="image/*" required class="w-full text-sm text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-dark-bg file:text-neon-green hover:file:bg-dark-border transition">
+        </div>
+
+        <button type="submit" id="submit-btn" class="w-full bg-neon-green text-dark-bg py-2.5 rounded-lg font-bold hover:bg-neon-hover transition shadow-lg shadow-neon-green/20 text-sm disabled:opacity-50 disabled:cursor-not-allowed">
+            Maqolani e'lon qilish
+        </button>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const token = localStorage.getItem('authToken');
+        if (!token) {
+            window.location.href = '/page/signin/';
+            return;
+        }
+
+        const toggleBtn = document.getElementById('toggle-category-btn');
+        const categorySelect = document.getElementById('category');
+        const newCategoryInput = document.getElementById('new-category-input');
+        const categoryLoading = document.getElementById('category-loading');
+        const errorAlert = document.getElementById('error-alert');
+        const successAlert = document.getElementById('success-alert');
+        const form = document.getElementById('create-post-form');
+        const submitBtn = document.getElementById('submit-btn');
+        let isCreatingNew = false;
+
+        function showError(message) {
+            successAlert.classList.add('hidden');
+            errorAlert.textContent = message;
+            errorAlert.classList.remove('hidden');
+        }
+
+        function showSuccess(message) {
+            errorAlert.classList.add('hidden');
+            successAlert.textContent = message;
+            successAlert.classList.remove('hidden');
+        }
+
+        // Kategoriyalarni backend'dan yuklab, select'ga qo'shish
+        async function loadCategories() {
+            try {
+                const res = await fetch('/categories/', {
+                    headers: { 'Authorization': `Token ${token}` }
+                });
+                const result = await res.json();
+
+                if (!res.ok) {
+                    throw new Error(result.message || 'Kategoriyalarni yuklab bo\'lmadi');
+                }
+
+                const categories = result.data || [];
+                categories.forEach(cat => {
+                    const opt = document.createElement('option');
+                    opt.value = cat.id;
+                    opt.textContent = cat.name;
+                    opt.className = 'bg-dark-card text-slate-200';
+                    categorySelect.appendChild(opt);
+                });
+            } catch (err) {
+                showError('Kategoriyalarni yuklashda xatolik: ' + err.message);
+            } finally {
+                categoryLoading.classList.add('hidden');
+            }
+        }
+        loadCategories();
+
+        // Select va yangi kategoriya input o'rtasida almashish
+        toggleBtn.addEventListener('click', () => {
+            isCreatingNew = !isCreatingNew;
+            if (isCreatingNew) {
+                categorySelect.classList.add('hidden');
+                categorySelect.removeAttribute('required');
+
+                newCategoryInput.classList.remove('hidden');
+                newCategoryInput.setAttribute('required', 'true');
+                toggleBtn.textContent = '← Ro‘yxatdan tanlash';
+            } else {
+                newCategoryInput.classList.add('hidden');
+                newCategoryInput.removeAttribute('required');
+                newCategoryInput.value = '';
+
+                categorySelect.classList.remove('hidden');
+                categorySelect.setAttribute('required', 'true');
+                toggleBtn.textContent = '＋ Yangi kategoriya qo‘shish';
+            }
+        });
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            errorAlert.classList.add('hidden');
+            successAlert.classList.add('hidden');
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Saqlanmoqda...';
+
+            try {
+                let categoryId = categorySelect.value;
+
+                // Agar foydalanuvchi yangi kategoriya kiritayotgan bo'lsa,
+                // avval uni yaratib, qaytgan ID'ni olamiz
+                if (isCreatingNew) {
+                    const categoryName = newCategoryInput.value.trim();
+                    if (!categoryName) {
+                        throw new Error('Kategoriya nomini kiriting');
+                    }
+
+                    const catRes = await fetch('/categories/', {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Token ${token}`,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ name: categoryName })
+                    });
+                    const catResult = await catRes.json();
+
+                    if (!catRes.ok) {
+                        const errData = catResult.data || catResult;
+                        const errs = typeof errData === 'object'
+                            ? Object.entries(errData).map(([k, v]) => `${k}: ${v}`).join(', ')
+                            : '';
+                        throw new Error((catResult.message || 'Kategoriya yaratishda xatolik') + (errs ? ` (${errs})` : ''));
+                    }
+
+                    categoryId = catResult.data.id;
+                    showSuccess(`"${categoryName}" kategoriyasi yaratildi`);
+                }
+
+                const formData = new FormData();
+                formData.append('title', document.getElementById('title').value);
+                formData.append('content', document.getElementById('content').value);
+                formData.append('category', categoryId);
+
+                const imageFile = document.getElementById('image').files[0];
+                if (imageFile) {
+                    formData.append('image', imageFile);
+                }
+
+                const response = await fetch('/post_list/', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Token ${token}`
+                    },
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    let errorMsg = result.message || 'Maqola saqlashda xatolik yuz berdi';
+                    if (result.data || typeof result === 'object') {
+                        const errData = result.data || result;
+                        const errs = Object.entries(errData).map(([k, v]) => `${k}: ${v}`).join(', ');
+                        if (errs) errorMsg += ` (${errs})`;
+                    }
+                    throw new Error(errorMsg);
+                }
+
+                window.location.href = '/';
+
+            } catch (error) {
+                showError(error.message);
+                submitBtn.disabled = false;
+                submitBtn.textContent = "Maqolani e'lon qilish";
+            }
+        });
+    });
+</script>
+{% endblock %}

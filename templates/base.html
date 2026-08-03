@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}DRF Blog Site{% endblock %}</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        dark: {
+                            bg: '#0b0f17',       // Rasmdek chuqur qora-ko'k fon
+                            card: '#131822',     // Kartalar uchun ochroq to'q tus
+                            border: '#1f293d',   // Chiziqlar uchun border rangi
+                        },
+                        neon: {
+                            green: '#10b981',    // Rasmchaldagi yorqin neon yashil
+                            hover: '#059669',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-dark-bg text-slate-200 flex flex-col min-h-screen">
+
+    <!-- Navbar -->
+    <header class="bg-dark-card border-b border-dark-border shadow-md sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
+            <a href="/" class="text-2xl font-black text-white tracking-tight">Blog<span class="text-neon-green">Space</span></a>
+
+            <nav class="flex items-center space-x-6">
+                <a href="/" class="font-medium text-slate-300 hover:text-neon-green transition">Bosh sahifa</a>
+
+                <div id="nav-auth-section" class="flex items-center space-x-4">
+                    <!-- JavaScript orqali to'ldiriladi -->
+                </div>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-6xl w-full mx-auto px-4 py-8">
+        {% block content %}
+        {% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-dark-card border-t border-dark-border py-6 text-center text-sm text-slate-500">
+        <p>&copy; 2026 DRF Blog Site. Barcha huquqlar himoyalangan.</p>
+    </footer>
+
+    <!-- Global Auth Script for Navbar -->
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const navAuthSection = document.getElementById('nav-auth-section');
+            const token = localStorage.getItem('authToken');
+
+            if (token) {
+                navAuthSection.innerHTML = `
+                    <a href="/page/profile/" class="font-medium text-slate-300 hover:text-neon-green transition">Profil</a>
+                    <button id="logout-btn" class="text-sm font-semibold text-red-400 border border-red-900/50 bg-red-950/30 px-4 py-2 rounded-lg hover:bg-red-900/40 transition">Chiqish</button>
+                `;
+
+                document.getElementById('logout-btn').addEventListener('click', async () => {
+                    try {
+                        await fetch('/signOut/', {
+                            method: 'POST',
+                            headers: {
+                                'Authorization': `Token ${token}`,
+                                'Content-Type': 'application/json'
+                            }
+                        });
+                    } catch (e) {
+                        console.error(e);
+                    }
+                    localStorage.removeItem('authToken');
+                    window.location.href = '/page/signin/';
+                });
+            } else {
+                navAuthSection.innerHTML = `
+                    <a href="/page/signin/" class="text-sm font-semibold text-slate-300 hover:text-white transition">Kirish</a>
+                    <a href="/page/signup/" class="text-sm font-semibold text-dark-bg bg-neon-green px-4 py-2 rounded-lg hover:bg-neon-hover transition shadow-lg shadow-neon-green/20">Ro'yxatdan o'tish</a>
+                `;
+            }
+        });
+    </script>
+
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

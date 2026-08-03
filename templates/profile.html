@@ -1,0 +1,124 @@
+{% extends 'base.html' %}
+
+{% block title %}Profil - DRF Blog Site{% endblock %}
+
+{% block content %}
+<div class="max-w-xl mx-auto bg-dark-card rounded-2xl shadow-xl border border-dark-border p-8 my-6">
+    <h1 class="text-2xl font-black text-white mb-6 tracking-tight">Foydalanuvchi profili</h1>
+
+    <div id="profile-info" class="space-y-4 mb-8 pb-6 border-b border-dark-border">
+        <p class="text-slate-400 text-sm">Ma'lumotlar yuklanmoqda...</p>
+    </div>
+
+    <h2 class="text-lg font-bold text-white mb-4">Profilni tahrirlash</h2>
+    <div id="error-alert" class="hidden mb-4 p-3 bg-red-950/50 border border-red-900 text-red-400 text-sm rounded-lg"></div>
+    <div id="success-alert" class="hidden mb-4 p-3 bg-emerald-950/50 border border-emerald-900 text-neon-green text-sm rounded-lg"></div>
+
+    <form id="update-profile-form" class="space-y-4">
+        <div>
+            <label class="block text-sm font-semibold text-slate-300 mb-1">Ism</label>
+            <input type="text" id="first_name" class="w-full px-4 py-2 bg-dark-bg border border-dark-border rounded-lg text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-neon-green text-sm">
+        </div>
+        <div>
+            <label class="block text-sm font-semibold text-slate-300 mb-1">Familiya</label>
+            <input type="text" id="last_name" class="w-full px-4 py-2 bg-dark-bg border border-dark-border rounded-lg text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-neon-green text-sm">
+        </div>
+        <div>
+            <label class="block text-sm font-semibold text-slate-300 mb-1">Username</label>
+            <input type="text" id="username" class="w-full px-4 py-2 bg-dark-bg border border-dark-border rounded-lg text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-neon-green text-sm">
+        </div>
+        <div>
+            <label class="block text-sm font-semibold text-slate-300 mb-1">Yangi parol (ixtiyoriy, min 8 belgi)</label>
+            <input type="password" id="password" placeholder="O'zgartirmasangiz bo'sh qoldiring" class="w-full px-4 py-2 bg-dark-bg border border-dark-border rounded-lg text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-neon-green text-sm">
+        </div>
+        <button type="submit" class="w-full bg-neon-green text-dark-bg py-2.5 rounded-lg font-bold hover:bg-neon-hover transition shadow-lg shadow-neon-green/20 text-sm">O'zgarishlarni saqlash</button>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const token = localStorage.getItem('authToken');
+    if (!token) {
+        window.location.href = '/page/signin/';
+    }
+
+    async function loadProfile() {
+        try {
+            const response = await fetch('/profile/', {
+                headers: { 'Authorization': `Token ${token}` }
+            });
+            if (!response.ok) throw new Error('Profilni yuklab bomadi');
+
+            const result = await response.json();
+            const data = result.data;
+
+            document.getElementById('profile-info').innerHTML = `
+                <div class="flex justify-between items-center bg-dark-bg p-4 rounded-xl border border-dark-border">
+                    <div>
+                        <p class="text-xs text-slate-400 uppercase font-semibold">Ism Familiya</p>
+                        <p class="text-white font-bold text-base">${data.first_name || ''} ${data.last_name || ''}</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-400 uppercase font-semibold">Username</p>
+                        <p class="text-neon-green font-bold text-base">@${data.username}</p>
+                    </div>
+                </div>
+            `;
+
+            // Formani to'ldirib qo'yamiz
+            document.getElementById('first_name').value = data.first_name || '';
+            document.getElementById('last_name').value = data.last_name || '';
+            document.getElementById('username').value = data.username || '';
+
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    document.getElementById('update-profile-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errorAlert = document.getElementById('error-alert');
+        const successAlert = document.getElementById('success-alert');
+        errorAlert.classList.add('hidden');
+        successAlert.classList.add('hidden');
+
+        const bodyData = {
+            first_name: document.getElementById('first_name').value,
+            last_name: document.getElementById('last_name').value,
+            username: document.getElementById('username').value,
+        };
+
+        const passwordVal = document.getElementById('password').value;
+        if (passwordVal) {
+            bodyData.password = passwordVal;
+        }
+
+        try {
+            const response = await fetch('/profile_update/', {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Token ${token}`
+                },
+                body: JSON.stringify(bodyData)
+            });
+
+            const result = await response.json();
+            if (!response.ok) {
+                throw new Error(result.message || 'Xatolik yuz berdi');
+            }
+
+            successAlert.textContent = "Profil muvaffaqiyatli yangilandi!";
+            successAlert.classList.remove('hidden');
+            loadProfile();
+            document.getElementById('password').value = '';
+        } catch (error) {
+            errorAlert.textContent = error.message;
+            errorAlert.classList.remove('hidden');
+        }
+    });
+
+    document.addEventListener('DOMContentLoaded', loadProfile);
+</script>
+{% endblock %}

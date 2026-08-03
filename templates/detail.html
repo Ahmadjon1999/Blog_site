@@ -1,0 +1,303 @@
+{% extends 'base.html' %}
+
+{% block title %}Maqola tafsiloti - DRF Blog Site{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto bg-dark-card rounded-2xl shadow-xl border border-dark-border p-6 md:p-10 mb-8">
+    <a href="/" class="inline-flex items-center text-sm font-semibold text-neon-green mb-6 hover:underline">&larr; Bosh sahifaga qaytish</a>
+
+    <div id="error-alert" class="hidden mb-4 p-3 bg-red-950/50 border border-red-900 text-red-400 text-sm rounded-lg"></div>
+
+    <div id="post-content">
+        <h1 id="post-title" class="text-3xl md:text-4xl font-extrabold text-white mb-4">Yuklanmoqda...</h1>
+        <div class="flex flex-wrap justify-between items-center text-sm text-slate-400 mb-6 pb-6 border-b border-dark-border gap-2">
+            <span id="post-meta">Muallif: ... &bull; Sana: ...</span>
+            <div id="post-actions" class="hidden space-x-3">
+                <button id="edit-btn" class="text-neon-green hover:underline font-medium">Tahrirlash</button>
+                <button id="delete-btn" class="text-red-400 hover:underline font-medium">O'chirish</button>
+            </div>
+        </div>
+
+        <div id="post-image-container" class="mb-6"></div>
+
+        <!-- Oddiy ko'rinish -->
+        <div id="post-body" class="text-slate-300 leading-relaxed space-y-4 text-base">
+            Maqola matni yuklanmoqda...
+        </div>
+
+        <!-- Tahrirlash formasi (dastlab yashirin) -->
+        <div id="edit-form-wrapper" class="hidden space-y-3">
+            <div>
+                <label class="block text-sm font-semibold text-slate-300 mb-1">Sarlavha</label>
+                <input type="text" id="edit-title" maxlength="100" class="w-full px-4 py-2 bg-dark-bg border border-dark-border rounded-lg text-slate-200 focus:outline-none focus:ring-2 focus:ring-neon-green text-sm">
+            </div>
+            <div>
+                <label class="block text-sm font-semibold text-slate-300 mb-1">Matn</label>
+                <textarea id="edit-content" rows="8" class="w-full p-3 bg-dark-bg border border-dark-border rounded-lg text-slate-200 focus:outline-none focus:ring-2 focus:ring-neon-green text-sm"></textarea>
+            </div>
+            <div class="flex space-x-3">
+                <button id="save-edit-btn" class="bg-neon-green text-dark-bg px-5 py-2 rounded-lg font-bold text-sm hover:bg-neon-hover transition">Saqlash</button>
+                <button id="cancel-edit-btn" class="text-slate-400 hover:text-slate-200 text-sm">Bekor qilish</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Like qismi -->
+    <div class="mt-8 pt-6 border-t border-dark-border flex items-center justify-between">
+        <button id="like-btn" class="inline-flex items-center space-x-2 px-4 py-2 rounded-lg border border-dark-border text-slate-300 hover:bg-dark-bg transition text-sm font-medium">
+            <span>👍 Like bosish</span>
+            <span id="likes-count" class="bg-dark-bg px-2 py-0.5 rounded-md text-xs">0</span>
+        </button>
+        <span id="comments-total" class="text-sm text-slate-500">0 ta izoh</span>
+    </div>
+
+    <!-- Izohlar qismi -->
+    <section class="mt-10 pt-8 border-t border-dark-border">
+        <h3 class="text-xl font-bold text-white mb-6">Izohlar</h3>
+
+        <!-- Izoh yozish formasi (Faqat login qilganlarga ko'rinadi) -->
+        <div id="comment-form-wrapper" class="hidden mb-8">
+            <form id="comment-form">
+                <textarea id="comment-text" rows="3" placeholder="Fikringizni yozib qoldiring..." class="w-full p-3 bg-dark-bg border border-dark-border rounded-lg text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-neon-green text-sm mb-2" required></textarea>
+                <button type="submit" class="bg-neon-green text-dark-bg px-5 py-2 rounded-lg font-bold text-sm hover:bg-neon-hover transition">Izoh qoldirish</button>
+            </form>
+        </div>
+        <div id="login-to-comment" class="mb-8 p-4 bg-dark-bg rounded-lg text-sm text-slate-400 text-center">
+            Izoh qoldirish uchun <a href="/page/signin/" class="text-neon-green font-semibold hover:underline">tizimga kiring</a>.
+        </div>
+
+        <!-- Izohlar ro'yxati -->
+        <div id="comments-container" class="space-y-4">
+            <p class="text-slate-500 text-sm">Izohlar yuklanmoqda...</p>
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const pathParts = window.location.pathname.split('/');
+    const postId = pathParts[pathParts.length - 2] || pathParts[pathParts.length - 1];
+    const token = localStorage.getItem('authToken');
+
+    let currentUsername = null;
+    let currentPost = null;
+
+    if (token) {
+        document.getElementById('comment-form-wrapper').classList.remove('hidden');
+        document.getElementById('login-to-comment').classList.add('hidden');
+    }
+
+    function showError(message) {
+        const errorAlert = document.getElementById('error-alert');
+        errorAlert.textContent = message;
+        errorAlert.classList.remove('hidden');
+    }
+
+    // Joriy foydalanuvchi profilini olish (muallifga tegishli tugmalarni ko'rsatish uchun)
+    async function loadCurrentUser() {
+        if (!token) return;
+        try {
+            const res = await fetch('/profile/', {
+                headers: { 'Authorization': `Token ${token}` }
+            });
+            if (!res.ok) return;
+            const result = await res.json();
+            currentUsername = result.data ? result.data.username : null;
+            updatePostActionsVisibility();
+        } catch (e) {
+            console.error('Profil malumotini olishda xatolik', e);
+        }
+    }
+
+    function updatePostActionsVisibility() {
+        const postActions = document.getElementById('post-actions');
+        if (currentPost && currentUsername && currentPost.author === currentUsername) {
+            postActions.classList.remove('hidden');
+        } else {
+            postActions.classList.add('hidden');
+        }
+    }
+
+    async function loadPostDetail() {
+        try {
+            const response = await fetch(`/post_detail/${postId}/`, {
+                headers: token ? { 'Authorization': `Token ${token}` } : {}
+            });
+            if (!response.ok) throw new Error('Maqola topilmadi');
+
+            const result = await response.json();
+            const post = result.data;
+            currentPost = post;
+
+            document.getElementById('post-title').textContent = post.title;
+            document.getElementById('post-meta').textContent = `Muallif: ${post.author} • Sana: ${post.create_at}`;
+            document.getElementById('post-body').textContent = post.content;
+            document.getElementById('likes-count').textContent = post.likes_count || 0;
+            document.getElementById('comments-total').textContent = `${post.comments_count || 0} ta izoh`;
+
+            if (post.image) {
+                document.getElementById('post-image-container').innerHTML = `
+                    <img src="${post.image}" alt="${post.title}" class="w-full h-80 object-cover rounded-xl">
+                `;
+            }
+
+            updatePostActionsVisibility();
+            loadComments();
+        } catch (error) {
+            console.error(error);
+            document.getElementById('post-content').innerHTML = `<p class="text-red-400 text-center py-12">Maqolani yuklashda xatolik yuz berdi.</p>`;
+        }
+    }
+
+    async function loadComments() {
+        const commentsContainer = document.getElementById('comments-container');
+        try {
+            const response = await fetch(`/posts/comments/${postId}/`, {
+                headers: token ? { 'Authorization': `Token ${token}` } : {}
+            });
+
+            if (!response.ok) {
+                commentsContainer.innerHTML = `<p class="text-slate-500 text-sm">Hozircha izohlar yo'q.</p>`;
+                return;
+            }
+
+            const result = await response.json();
+            const comments = result.data || [];
+
+            if (comments.length === 0) {
+                commentsContainer.innerHTML = `<p class="text-slate-500 text-sm">Hozircha izohlar yo'q. Birinchi bo'lib izoh qoldiring!</p>`;
+                return;
+            }
+
+            commentsContainer.innerHTML = comments.map(c => `
+                <div class="bg-dark-bg p-4 rounded-xl border border-dark-border">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="font-semibold text-sm text-white">${c.user || 'Foydalanuvchi'}</span>
+                        <span class="text-xs text-slate-500">${c.create_at || ''}</span>
+                    </div>
+                    <p class="text-slate-300 text-sm">${c.text}</p>
+                </div>
+            `).join('');
+        } catch (e) {
+            commentsContainer.innerHTML = `<p class="text-slate-500 text-sm">Izohlarni yuklab bo'lmadi.</p>`;
+        }
+    }
+
+    // Izoh yuborish
+    document.getElementById('comment-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const text = document.getElementById('comment-text').value;
+
+        try {
+            const response = await fetch(`/posts/comments/${postId}/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Token ${token}`
+                },
+                body: JSON.stringify({ text })
+            });
+
+            if (!response.ok) throw new Error('Izoh qoldirishda xatolik');
+
+            document.getElementById('comment-text').value = '';
+            loadComments();
+            loadPostDetail(); // izohlar sonini yangilash uchun
+        } catch (error) {
+            showError(error.message);
+        }
+    });
+
+    // Like bosish
+    document.getElementById('like-btn').addEventListener('click', async () => {
+        if (!token) {
+            window.location.href = '/page/signin/';
+            return;
+        }
+
+        try {
+            const response = await fetch(`/like/${postId}/`, {
+                method: 'POST',
+                headers: { 'Authorization': `Token ${token}` }
+            });
+            if (!response.ok) throw new Error('Xatolik');
+            loadPostDetail();
+        } catch (e) {
+            showError('Amaliyotni bajarib bo‘lmadi');
+        }
+    });
+
+    // Tahrirlash rejimini yoqish
+    document.getElementById('edit-btn').addEventListener('click', () => {
+        document.getElementById('edit-title').value = currentPost.title;
+        document.getElementById('edit-content').value = currentPost.content;
+
+        document.getElementById('post-body').classList.add('hidden');
+        document.getElementById('edit-form-wrapper').classList.remove('hidden');
+    });
+
+    document.getElementById('cancel-edit-btn').addEventListener('click', () => {
+        document.getElementById('edit-form-wrapper').classList.add('hidden');
+        document.getElementById('post-body').classList.remove('hidden');
+    });
+
+    // Tahrirni saqlash
+    document.getElementById('save-edit-btn').addEventListener('click', async () => {
+        const newTitle = document.getElementById('edit-title').value.trim();
+        const newContent = document.getElementById('edit-content').value.trim();
+
+        if (!newTitle || !newContent) {
+            showError('Sarlavha va matn bo\'sh bo\'lmasin');
+            return;
+        }
+
+        try {
+            const response = await fetch(`/post_detail/${postId}/`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Token ${token}`
+                },
+                body: JSON.stringify({ title: newTitle, content: newContent })
+            });
+
+            const result = await response.json();
+            if (!response.ok) {
+                throw new Error(result.message || 'Yangilashda xatolik');
+            }
+
+            document.getElementById('edit-form-wrapper').classList.add('hidden');
+            document.getElementById('post-body').classList.remove('hidden');
+            loadPostDetail();
+        } catch (error) {
+            showError(error.message);
+        }
+    });
+
+    // O'chirish
+    document.getElementById('delete-btn').addEventListener('click', async () => {
+        if (!confirm('Haqiqatan ham bu postni o\'chirmoqchimisiz?')) return;
+
+        try {
+            const response = await fetch(`/post_detail/${postId}/`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Token ${token}` }
+            });
+
+            if (!response.ok && response.status !== 204) {
+                throw new Error('O\'chirishda xatolik');
+            }
+
+            window.location.href = '/';
+        } catch (error) {
+            showError(error.message);
+        }
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+        loadPostDetail();
+        loadCurrentUser();
+    });
+</script>
+{% endblock %}

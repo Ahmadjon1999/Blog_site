@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+
+{% block title %}Ro'yxatdan o'tish - DRF Blog Site{% endblock %}
+
+{% block content %}
+<div class="max-w-md mx-auto bg-dark-card rounded-2xl shadow-xl border border-dark-border p-8 my-6">
+    <h1 class="text-2xl font-black text-white mb-2 text-center tracking-tight">Ro'yxatdan o'tish</h1>
+    <p class="text-slate-400 text-sm text-center mb-6">Yangi hisob yarating va maqolalar yozing.</p>
+
+    <div id="error-alert" class="hidden mb-4 p-3 bg-red-950/50 border border-red-900 text-red-400 text-sm rounded-lg"></div>
+
+    <form id="signup-form" class="space-y-4">
+        <div>
+            <label class="block text-sm font-semibold text-slate-300 mb-1">Ism (First name)</label>
+            <input type="text" id="first_name" required class="w-full px-4 py-2 bg-dark-bg border border-dark-border rounded-lg text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-neon-green text-sm">
+        </div>
+        <div>
+            <label class="block text-sm font-semibold text-slate-300 mb-1">Familiya (Last name)</label>
+            <input type="text" id="last_name" required class="w-full px-4 py-2 bg-dark-bg border border-dark-border rounded-lg text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-neon-green text-sm">
+        </div>
+        <div>
+            <label class="block text-sm font-semibold text-slate-300 mb-1">Username</label>
+            <input type="text" id="username" required class="w-full px-4 py-2 bg-dark-bg border border-dark-border rounded-lg text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-neon-green text-sm">
+        </div>
+        <div>
+            <label class="block text-sm font-semibold text-slate-300 mb-1">Parol (min 8 belgi, harf va son)</label>
+            <input type="password" id="password" required class="w-full px-4 py-2 bg-dark-bg border border-dark-border rounded-lg text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-neon-green text-sm">
+        </div>
+        <div>
+            <label class="block text-sm font-semibold text-slate-300 mb-1">Parolni tasdiqlang</label>
+            <input type="password" id="conf_password" required class="w-full px-4 py-2 bg-dark-bg border border-dark-border rounded-lg text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-neon-green text-sm">
+        </div>
+        <button type="submit" class="w-full bg-neon-green text-dark-bg py-2.5 rounded-lg font-bold hover:bg-neon-hover transition shadow-lg shadow-neon-green/20 text-sm">Ro'yxatdan o'tish</button>
+    </form>
+
+    <p class="text-center text-sm text-slate-400 mt-6">
+        Hisobingiz bormi? <a href="/page/signin/" class="text-neon-green font-semibold hover:underline">Tizimga kiring</a>
+    </p>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.getElementById('signup-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errorAlert = document.getElementById('error-alert');
+        errorAlert.classList.add('hidden');
+
+        const first_name = document.getElementById('first_name').value;
+        const last_name = document.getElementById('last_name').value;
+        const username = document.getElementById('username').value;
+        const password = document.getElementById('password').value;
+        const conf_password = document.getElementById('conf_password').value;
+
+        try {
+            const response = await fetch('/signup/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ first_name, last_name, username, password, conf_password })
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                let errorMsg = result.message || 'Xatolik yuz berdi';
+                if (result.data) {
+                    const errors = Object.entries(result.data).map(([k, v]) => `${k}: ${v}`).join(', ');
+                    errorMsg += ` (${errors})`;
+                }
+                throw new Error(errorMsg);
+            }
+
+            // Muvaffaqiyatli bo'lsa signin sahifasiga yo'naltiramiz
+            window.location.href = '/page/signin/';
+
+        } catch (error) {
+            errorAlert.textContent = error.message;
+            errorAlert.classList.remove('hidden');
+        }
+    });
+</script>
+{% endblock %}

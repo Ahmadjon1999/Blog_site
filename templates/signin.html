@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+
+{% block title %}Tizimga kirish - DRF Blog Site{% endblock %}
+
+{% block content %}
+<div class="max-w-md mx-auto bg-dark-card rounded-2xl shadow-xl border border-dark-border p-8 my-12">
+    <h1 class="text-2xl font-black text-white mb-2 text-center tracking-tight">Tizimga kirish</h1>
+    <p class="text-slate-400 text-sm text-center mb-6">Blogdan to'liq foydalanish uchun hisobingizga kiring.</p>
+
+    <div id="error-alert" class="hidden mb-4 p-3 bg-red-950/50 border border-red-900 text-red-400 text-sm rounded-lg"></div>
+
+    <form id="signin-form" class="space-y-4">
+        <div>
+            <label class="block text-sm font-semibold text-slate-300 mb-1">Username</label>
+            <input type="text" id="username" required class="w-full px-4 py-2 bg-dark-bg border border-dark-border rounded-lg text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-neon-green text-sm">
+        </div>
+        <div>
+            <label class="block text-sm font-semibold text-slate-300 mb-1">Parol</label>
+            <input type="password" id="password" required class="w-full px-4 py-2 bg-dark-bg border border-dark-border rounded-lg text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-neon-green text-sm">
+        </div>
+        <button type="submit" class="w-full bg-neon-green text-dark-bg py-2.5 rounded-lg font-bold hover:bg-neon-hover transition shadow-lg shadow-neon-green/20 text-sm">Kirish</button>
+    </form>
+
+    <p class="text-center text-sm text-slate-400 mt-6">
+        Hisobingiz yo'qmi? <a href="/page/signup/" class="text-neon-green font-semibold hover:underline">Ro'yxatdan o'ting</a>
+    </p>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.getElementById('signin-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errorAlert = document.getElementById('error-alert');
+        errorAlert.classList.add('hidden');
+
+        const username = document.getElementById('username').value;
+        const password = document.getElementById('password').value;
+
+        try {
+            const response = await fetch('/signin/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.message || 'Login yoki parol xato');
+            }
+
+            // Tokenni saqlaymiz (views.py da data ichida token.key qaytyapti)
+            localStorage.setItem('authToken', result.data);
+            window.location.href = '/';
+
+        } catch (error) {
+            errorAlert.textContent = error.message;
+            errorAlert.classList.remove('hidden');
+        }
+    });
+</script>
+{% endblock %}

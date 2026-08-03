@@ -7,8 +7,8 @@ from rest_framework.authentication import TokenAuthentication
 from rest_framework.permissions import IsAuthenticated
 from django.db.models import Q
 
-from .models import Post, Comment, Like
-from .serializers import PostSerializer
+from .models import Post, Comment, Like, Category
+from .serializers import PostSerializer, CategorySerializer
 
 from .serializers import (SignUpSerializer,SigninSerializer,
                           Profil_detail_serializer, UserSerializerUpdate,
@@ -124,6 +124,36 @@ class UpdateUser(APIView):
                 "message": "Profil yangilandi",
                 "data": serializer.data
             }, status=status.HTTP_200_OK)
+        return Response({
+            "message": "Xatolik",
+            "data": serializer.errors
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+
+class CategoryListView(APIView):
+    authentication_classes = [TokenAuthentication]
+
+    def get_permissions(self):
+        if self.request.method == 'POST':
+            return [IsAuthenticated()]
+        return []
+
+    def get(self, request):
+        categories = Category.objects.all()
+        serializer = CategorySerializer(categories, many=True)
+        return Response({
+            "message": "Mavjud kategoriyalar",
+            "data": serializer.data
+        }, status=status.HTTP_200_OK)
+
+    def post(self, request):
+        serializer = CategorySerializer(data=request.data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response({
+                "message": "Kategoriya yaratildi",
+                "data": serializer.data
+            }, status=status.HTTP_201_CREATED)
         return Response({
             "message": "Xatolik",
             "data": serializer.errors
@@ -262,8 +292,12 @@ class CommentListView(GenericAPIView):
             return [IsAuthenticated()]
         return []
 
-    def get(self, request):
-        comments = self.get_queryset()
+    def get(self, request, pk=None):
+        if pk:
+            comments = Comment.objects.filter(post_id=pk)
+        else:
+            comments = self.get_queryset()
+
         if comments.exists():
             serializer = CommentSerializer(instance=comments, many=True)
             return Response({
