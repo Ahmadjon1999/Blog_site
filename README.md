@@ -1,10 +1,10 @@
 # Blog API
 
-Django Rest Framework yordamida yozilgan Token autentifikatsiyali Blog API tizimi.
+A Blog API system with Token authentication, built with Django Rest Framework.
 
-## O'rnatish bosqichlari
+## Installation steps
 
-### 1. Reponi clone qiling
+### 1. Clone the repo
 git clone <github_link>
 cd rest_frame
 
@@ -12,81 +12,81 @@ cd rest_frame
 python -m venv .venv
 .venv\Scripts\activate
 
-### 3. Kutubxonalarni o'rnating
+### 3. Install the libraries
 pip install -r requirements.txt
 
-### 4. .env fayl yarating
-Quyidagi .env namunasidan foydalaning
+### 4. Create a .env file
+Use the .env example below
 
-### 5. Migratsiya
+### 5. Migrations
 python manage.py migrate
 
-### 6. Serverni ishga tushiring
+### 6. Start the server
 python manage.py runserver
 
-## .env namunasi
+## .env example
 SECRET_KEY=your-secret-key
 DEBUG=True
 ALLOWED_HOSTS=127.0.0.1,localhost
 
-## API Endpointlar
+## API Endpoints
 
 ### Auth
-| URL | Method | Tavsif | Token kerakmi |
+| URL | Method | Description | Token required |
 |-----|--------|--------|---------------|
-| /signup/ | GET | Ro'yxatdan o'tish sahifasi | Yo'q |
-| /signup/ | POST | Ro'yxatdan o'tish | Yo'q |
-| /signin/ | GET | Login sahifasi | Yo'q |
-| /signin/ | POST | Login | Yo'q |
-| /signOut/ | POST | Logout | Ha |
-| /profile/ | GET | Profil ma'lumotlari | Ha |
-| /profile_update/ | GET | Yangilash sahifasi | Ha |
-| /profile_update/ | PATCH | Profilni yangilash | Ha |
+| /signup/ | GET | Sign-up page | No |
+| /signup/ | POST | Sign up | No |
+| /signin/ | GET | Login page | No |
+| /signin/ | POST | Login | No |
+| /signOut/ | POST | Logout | Yes |
+| /profile/ | GET | Profile information | Yes |
+| /profile_update/ | GET | Update page | Yes |
+| /profile_update/ | PATCH | Update profile | Yes |
 
 ### Post
-| URL | Method | Tavsif | Token kerakmi |
+| URL | Method | Description | Token required |
 |-----|--------|--------|---------------|
-| /post_list/ | GET | Barcha postlar | Yo'q |
-| /post_list/ | POST | Post yaratish | Ha |
-| /post_detail/<pk>/ | GET | Post detail | Yo'q |
-| /post_detail/<pk>/ | PATCH | Postni yangilash | Ha (owner) |
-| /post_detail/<pk>/ | DELETE | Postni o'chirish | Ha (owner) |
-| /post_search/ | GET | Qidirish | Yo'q |
+| /post_list/ | GET | All posts | No |
+| /post_list/ | POST | Create a post | Yes |
+| /post_detail/<pk>/ | GET | Post detail | No |
+| /post_detail/<pk>/ | PATCH | Update a post | Yes (owner) |
+| /post_detail/<pk>/ | DELETE | Delete a post | Yes (owner) |
+| /post_search/ | GET | Search | No |
 
 ### Comment
-| URL | Method | Tavsif | Token kerakmi |
+| URL | Method | Description | Token required |
 |-----|--------|--------|---------------|
-| /comments/ | GET | Barcha izohlar | Yo'q |
-| /comments/<pk>/ | POST | Izoh yaratish | Ha |
-| /comments/<pk>/ | GET | Izoh detail | Yo'q |
-| /comments/<pk>/ | PATCH | Izohni yangilash | Ha (owner) |
-| /comments/<pk>/ | DELETE | Izohni o'chirish | Ha (owner) |
+| /comments/ | GET | All comments | No |
+| /comments/<pk>/ | POST | Create a comment | Yes |
+| /comments/<pk>/ | GET | Comment detail | No |
+| /comments/<pk>/ | PATCH | Update a comment | Yes (owner) |
+| /comments/<pk>/ | DELETE | Delete a comment | Yes (owner) |
 
 ### Like
-| URL | Method | Tavsif | Token kerakmi |
+| URL | Method | Description | Token required |
 |-----|--------|--------|---------------|
-| /like/<pk>/ | POST | Like bosish/olib tashlash | Ha |
+| /like/<pk>/ | POST | Like / remove like | Yes |
 
-## Qidiruv
-| Parametr | Misol | Tavsif |
+## Search
+| Parameter | Example | Description |
 |----------|-------|--------|
-| search | /post_search/?search=fantasy | Title, content, category bo'yicha |
-| category | /post_search/?category=fiction | Category nomi bo'yicha |
-| ordering | /post_search/?ordering=create_at | Sana bo'yicha tartiblash |
+| search | /post_search/?search=fantasy | By title, content, category |
+| category | /post_search/?category=fiction | By category name |
+| ordering | /post_search/?ordering=create_at | Sort by date |
 
 
-# DOCKER - LOYIHANI ISHGA TUSHIRISH
+# DOCKER - RUNNING THE PROJECT
 
-## 1. O'rnatishlar
-- [ ] Docker Desktop o'rnatish (docker.com)
-- [ ] WSL yangilash: wsl --update --web-download
+## 1. Installation
+- [ ] Install Docker Desktop (docker.com)
+- [ ] Update WSL: wsl --update --web-download
 
-## 2. Kutubxonalar
+## 2. Libraries
 - [ ] pip install gunicorn
 - [ ] pip install psycopg2-binary
 - [ ] pip freeze > requirements.txt
 
-## 3. Loyiha papkasida fayllar yaratish
+## 3. Create files in the project folder
 
 ### Dockerfile
 FROM python:3.12-slim
@@ -101,10 +101,10 @@ COPY . .
 
 EXPOSE 8000
 
-# Local uchun:
+# For local:
 # CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
 
-# Production uchun:
+# For production:
 CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000"]
 
 
@@ -156,14 +156,14 @@ DB_HOST=db
 DB_PORT=5432
 
 
-## 4. Ishga tushirish
+## 4. Running
 - [ ] docker-compose up --build
 - [ ] docker-compose exec web python manage.py migrate
 
-## 5. Ubuntu serverda
+## 5. On an Ubuntu server
 - [ ] sudo apt install docker.io
 - [ ] sudo apt install docker-compose
 - [ ] git clone <link>
-- [ ] .env fayl yaratish
+- [ ] Create a .env file
 - [ ] docker-compose up --build
 - [ ] docker-compose exec web python manage.py migrate
